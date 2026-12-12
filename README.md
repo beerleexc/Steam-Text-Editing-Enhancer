@@ -22,7 +22,7 @@
 
 # ✨ 项目简介
 
-steam文本编辑增强工具是一个运行在 Steam 评测页面的用户脚本。它在 Steam 原生评测输入框下方增加一个即时预览区和编辑工具栏，让用户在撰写 Steam 评测时能够实现所见即所得的效果。
+steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面， 按Steam官方样式进行渲染，实现在输入框内即时预览。 提供更加便捷的写作体验。
 
 # 📸 功能预览
 
@@ -50,21 +50,34 @@ steam文本编辑增强工具是一个运行在 Steam 评测页面的用户脚�
   <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-18.48.56.png" alt="自定义表格" /></p>
 </div>
 
-# 🐛 问题反馈
-如有 Bug、功能建议，欢迎提交 [**Issues**](https://github.com/beerleexc/Steam-Text-Editing-Enhancer/issues)
+#  📝 使用说明
+项目依赖脚本管理器运行，须安装脚本管理器后，下载脚本使用。若你尚未安装油猴脚本管理器，请先安装以下任一扩展：
+|        浏览器         |                           推荐扩展                           |
+| :-------------------: | :----------------------------------------------------------: |
+| Chrome / Edge/Firefox |        [Tampermonkey](https://www.tampermonkey.net/)   或 [Violentmonkey](https://violentmonkey.github.io/)|
+| Safari（Mac/Iphone）  | [Stay](https://apps.apple.com/cn/app/stay-for-safari-用户脚本与广告拦截插件/id1591620171) 或 [Userscripts](https://apps.apple.com/app/userscripts/id1463298887)|
+|     Steam 客户端      | [Steamcommunity 302](https://www.dogfight360.com/blog/18682/) 或 [scriptcat](https://scriptcat.org/zh-CN)|
 
-# 📥 安装与使用
 
-> [!TIP]
-> **推荐搭配脚本管理器使用：**
-> * **PC端**：推荐使用 [Tampermonkey](http://tampermonkey.net/)
-> * **iOS端**：推荐使用 [Stay](https://apps.apple.com/cn/app/stay-for-safari-%E7%94%A8%E6%88%B7%E8%84%9A%E6%9C%AC%E4%B8%8E%E5%B9%BF%E5%91%8A%E6%8B%A6%E6%88%AA%E6%8F%92%E4%BB%B6/id1591620171)
-> * **Steam客户端**：推荐使用 [脚本猫](https://scriptcat.org/zh-CN) &  [Steamcommunity 302](https://www.dogfight360.com/blog/18682/)
+## 📥 安装地址 
 
-## 安装地址
+> [!TIP] 
 > * [Github](https://github.com/beerleexc/Steam-Text-Editing-Enhancer/releases)
 > * [GreasyFork](https://greasyfork.org/zh-CN/scripts/610433-Steam-Text-Editing-Enhancer)
 > * [脚本猫](https://scriptcat.org/zh-CN/script-show-page/9579)
+---
+
+##  📑 缓存管理
+脚本会自动保存已编辑但未发布的评测，7 天后过期，数据缓存在本地。
+
+---
+
+# 🐛 问题反馈
+如有 Bug、功能建议，欢迎提交 [**Issues**](https://github.com/beerleexc/Steam-Text-Editing-Enhancer/issues)
+
+# 📄 开源许可
+本项目基于[**MIT License**](https://github.com/beerleexc/Steam-Text-Editing-Enhancer/blob/main/LICENSE)开源，欢迎学习与使用。
+
 ---
 
 <a id="相关推荐"></a>

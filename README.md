@@ -24,7 +24,10 @@
 
 steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面， 按Steam官方样式进行渲染，实现在输入框内即时预览。 提供更加便捷的写作体验。
 
-# 📸 功能预览
+* 撰写模式：直接编辑源码
+
+* 预览模式：所见即所得（默认开启）
+* 操作快捷键：（Ctrl+B/I/U、Ctrl+K 链接、Ctrl+Shift+S 剧透、Ctrl+Alt+1/2/3 标题）
 
 <div align="center">
   <h2>评测编辑器</h2>
@@ -38,9 +41,11 @@ steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面，
   <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-18.42.08.png" alt="语法格式" /></p>
 
   <h2>评测导出</h2>
+  支持 BBCode 与 Markdown 双向转换，脚本内置完整的 BBCode 词法/语法解析器。评测复制按钮仅在用户已登录 Steam，且当前页面为其已发表评测的游戏商店页时生效。
   <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-04.30.16.png" alt="评测导出" /></p>
 
   <h2>编辑框预览</h2>
+  内置 15 个快捷按钮：一至三级标题、粗体、下划线、斜体、删除线、剧透、超链接、分割线、无序/有序列表、引用、代码块与表格。
   <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-01.30.04.png" alt="编辑框预览" /></p>
 
   <h2>超链接添加</h2>
@@ -58,6 +63,7 @@ steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面，
 | Safari（Mac/Iphone）  | [Stay](https://apps.apple.com/cn/app/stay-for-safari-用户脚本与广告拦截插件/id1591620171) 或 [Userscripts](https://apps.apple.com/app/userscripts/id1463298887)|
 |     Steam 客户端      | [Steamcommunity 302](https://www.dogfight360.com/blog/18682/) 或 [scriptcat](https://scriptcat.org/zh-CN)|
 
+安装用户脚本管理器后访问上述页面即可自动生效。预览模式文本即时渲染，切到撰写模式下查看源码；选中文字点击相应的工具栏按钮即可套格式。
 
 ## 📥 安装地址 
 

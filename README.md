@@ -24,11 +24,15 @@
 
 steam文本编辑增强工具是一个运行在 Steam 评测页面的用户脚本。它在 Steam 原生评测输入框下方增加一个即时预览区和编辑工具栏，让用户在撰写 Steam 评测时能够实现所见即所得的效果。
 
-# 📸 效果展示
+# 📸 功能预览
 
 <div align="center">
-  <h2>脚本预览</h2>
-  <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-10.33.38.png" alt="脚本预览" /></p>
+  <h2>评测编辑器</h2>
+  <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-10.33.38.png" alt="评测编辑器" /> </p>
+
+  <h2>指南编辑器</h2>
+  <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-17.44.26.png" alt="指南编辑器" /></p>
+
 
   <h2>语法格式</h2>
   <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-18.42.08.png" alt="语法格式" /></p>
@@ -60,7 +64,7 @@ steam文本编辑增强工具是一个运行在 Steam 评测页面的用户脚�
 ## 安装地址
 > * [Github](https://github.com/beerleexc/Steam-Text-Editing-Enhancer/releases)
 > * [GreasyFork](https://greasyfork.org/zh-CN/scripts/610433-Steam-Text-Editing-Enhancer)
-> * [脚本猫](https://scriptcat.org/zh-CN/script-show-page/9153)
+> * [脚本猫](https://scriptcat.org/zh-CN/script-show-page/9579)
 ---
 
 <a id="相关推荐"></a>

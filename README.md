@@ -26,7 +26,7 @@ steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面，
 
 * 撰写模式：直接编辑源码
 
-* 预览模式：所见即所得（默认开启）
+* 预览模式：即时渲染（默认开启）
 * 操作快捷键：（Ctrl+B/I/U、Ctrl+K 链接、Ctrl+Shift+S 剧透、Ctrl+Alt+1/2/3 标题）
 
 <div align="center">

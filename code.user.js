@@ -3,8 +3,9 @@
 // @namespace    https://github.com/beerleexc/Steam-Text-Editing-Enhancer
 // @author       beerlee
 // @license      MIT
-// @version      1.3.0
+// @version      1.3.1
 // @description  steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面， 在输入框内即时预览：按Steam官方样式渲染。 提供便捷的写作辅助工具。
+// @icon         https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/refs/heads/
 // @supportURL   https://github.com/beerleexc/Steam-Text-Editing-Enhancer/issues/
 // @match        https://store.steampowered.com/app/*
 // @match        https://steamcommunity.com/id/*/recommended/*

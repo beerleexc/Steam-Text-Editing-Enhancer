@@ -73,7 +73,7 @@ steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面，
 ---
 
 # 🐛 问题反馈
-如有 Bug、功能建议，欢迎提交 [**Issues**](https://github.com/beerleexc/Steam-Text-Editing-Enhancer/issues)
+遇到了问题？有功能建议？请在[**Github Issues**](https://github.com/beerleexc/Steam-Text-Editing-Enhancer/issues)提交反馈。
 
 # 📄 开源许可
 本项目基于[**MIT License**](https://github.com/beerleexc/Steam-Text-Editing-Enhancer/blob/main/LICENSE)开源，欢迎学习与使用。

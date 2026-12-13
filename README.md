@@ -11,7 +11,7 @@
 <a href="https://github.com/beerleexc/Steam-Text-Editing-Enhancer/releases"><img src="https://img.shields.io/github/v/release/beerleexc/Steam-Text-Editing-Enhancer?color=green"></a>
 <a href="https://github.com/beerleexc/Steam-Text-Editing-Enhancer/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-orange.svg"></a>
 <a href="https://scriptcat.org/zh-CN/script-show-page/9579"><img src="https://img.shields.io/badge/Windows-MacOS-navy.svg"></a>
-<a href="https://scriptcat.org/zh-CN/script-show-page/9579"><img src="https://img.shields.io/badge/Android-IOS-deeppink.svg"></a>
+<a href="https://greasyfork.org/zh-CN/scripts/610433-Steam-Text-Editing-Enhancer"><img src="https://img.shields.io/badge/Android-IOS-deeppink.svg"></a>
 </div>
 
 <div align="center">

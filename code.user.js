@@ -3,8 +3,8 @@
 // @namespace    https://github.com/beerleexc/Steam-Text-Editing-Enhancer
 // @author       beerlee
 // @license      MIT
-// @version      1.4.2
-// @description  steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面， 在输入框内即时预览：按Steam官方样式渲染。 提供便捷的写作辅助体验。
+// @version      1.4.3
+// @description  steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面， 在输入框内按Steam官方样式进行实时渲染，提供便捷的写作辅助体验。
 // @icon         https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/refs/heads/main/assets/icon.svg
 // @supportURL   https://github.com/beerleexc/Steam-Text-Editing-Enhancer/issues/
 // @match        https://store.steampowered.com/app/*
@@ -13,6 +13,8 @@
 // @match        https://steamcommunity.com/sharedfiles/editguidesubsection/*
 // @grant        GM_setValue
 // @grant        GM_getValue
+// @grant        GM_deleteValue
+// @grant        GM_listValues
 // @run-at       document-idle
 // ==/UserScript==
 
@@ -472,27 +474,33 @@
     return null;
   }
 
+  var selRaf = 0;
+
   document.addEventListener('selectionchange', function () {
-    var sel = window.getSelection();
-    if (!sel || !sel.rangeCount) return;
-    var lr = sel.getRangeAt(0);
-    var self = instForRange(lr);
-    if (!self) return;
-    self.refreshBlockState();
-    self.lastRange = lr.cloneRange();
-    if (!lr.collapsed) {
-      clearTimeout(self.clipTimer);
-      self.clipTimer = setTimeout(function () {
-        try {
-          var sf = self.selFragment(lr);
-          if (sf.bb) {
-            self.clipBB = sf.bb;
-            self.clipText = lr.toString();
-            clipMirror(sf.bb, self.clipText);
-          }
-        } catch (err) {}
-      }, 120);
-    }
+    if (selRaf) return;
+    selRaf = requestAnimationFrame(function () {
+      selRaf = 0;
+      var sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      var lr = sel.getRangeAt(0);
+      var self = instForRange(lr);
+      if (!self) return;
+      self.refreshBlockState();
+      self.lastRange = lr.cloneRange();
+      if (!lr.collapsed) {
+        clearTimeout(self.clipTimer);
+        self.clipTimer = setTimeout(function () {
+          try {
+            var sf = self.selFragment(lr);
+            if (sf.bb) {
+              self.clipBB = sf.bb;
+              self.clipText = lr.toString();
+              clipMirror(sf.bb, self.clipText);
+            }
+          } catch (err) {}
+        }, 120);
+      }
+    });
   });
 
   window.addEventListener('blur', function () { localClip.pending = false; });
@@ -1067,6 +1075,7 @@
 
 
   var CACHE_PREFIX = 'sre_draft_';
+  var DRAFT_TTL = 7 * 24 * 3600 * 1000;
 
   function cacheKey(ta) {
     var id = ta.id || 'i' + Math.max(0, idxOf(document.querySelectorAll('.editGuideSubSectionDescField'), ta));
@@ -1084,13 +1093,30 @@
     return shown(ta) || shown(ta.__sre && ta.__sre.live);
   }
 
+  function dropDraft(key) {
+    try {
+      if (typeof GM_deleteValue === 'function') GM_deleteValue(key);
+      else GM_setValue(key, '');
+    } catch (e) {}
+  }
+
+  function draftFresh(raw) {
+    if (!raw) return false;
+    try {
+      var o = JSON.parse(raw);
+      return !!(o && o.v && Date.now() - (o.t || 0) <= DRAFT_TTL);
+    } catch (e) {
+      return false;
+    }
+  }
+
   function saveDraft(ta) {
     try {
       if (!boxOpen(ta)) return;
       if (document.querySelector('.review_posted_ctn')) return;
       var v = ta.value;
       if (!v || !v.trim()) {
-        GM_setValue(cacheKey(ta), '');
+        dropDraft(cacheKey(ta));
         return;
       }
       GM_setValue(cacheKey(ta), JSON.stringify({ v: v, t: Date.now() }));
@@ -1098,7 +1124,7 @@
   }
 
   function discardDraft(ta) {
-    try { GM_setValue(cacheKey(ta), ''); } catch (e) {}
+    try { dropDraft(cacheKey(ta)); } catch (e) {}
     ta.__srePendingDraft = '';
   }
 
@@ -1106,13 +1132,26 @@
     try {
       var raw = GM_getValue(cacheKey(ta), '');
       if (!raw) return null;
-      var obj = JSON.parse(raw);
-      if (!obj || !obj.v) return null;
-      if (Date.now() - (obj.t || 0) > 7 * 24 * 3600 * 1000) return null;
+      var obj = null;
+      try { obj = JSON.parse(raw); } catch (err) { obj = null; }
+      if (!obj || !obj.v) { dropDraft(cacheKey(ta)); return null; }
+      if (Date.now() - (obj.t || 0) > DRAFT_TTL) { dropDraft(cacheKey(ta)); return null; }
       return obj.v;
     } catch (e) {
       return null;
     }
+  }
+
+  // 启动时清掉过期/损坏的草稿，避免存储只增不减
+  function gcDrafts() {
+    try {
+      if (typeof GM_listValues !== 'function') return;
+      var keys = GM_listValues();
+      for (var i = 0; i < keys.length; i++) {
+        if (keys[i].indexOf(CACHE_PREFIX) !== 0) continue;
+        if (!draftFresh(GM_getValue(keys[i], ''))) dropDraft(keys[i]);
+      }
+    } catch (e) {}
   }
 
   Enhancer.prototype.notifyRestored = function (before) {
@@ -1148,6 +1187,7 @@
     this.guide = !!this.controls;
     this.baseline = textarea.value;
     this.syncing = false;
+    this.inRule = false;
     this.lastRange = null;
     this.build();
   }
@@ -1478,7 +1518,10 @@
     col.addEventListener('copy', function (e) { if (fromOutsideLive(e)) self.onCopyCut(e, false); }, true);
     col.addEventListener('cut', function (e) { if (fromOutsideLive(e)) self.onCopyCut(e, true); }, true);
     ta.addEventListener('input', function () {
-      self.markdownRules();
+      if (!self.inRule) {
+        self.inRule = true;
+        try { self.markdownRules(); } finally { self.inRule = false; }
+      }
       if (ta.__sreSave) ta.__sreSave();
       self.growExpanded();
       self.fitEditor();
@@ -1967,19 +2010,29 @@
     this.notifyChanged(v);
   };
 
+  var SPAN_STYLE_CLS = ['bb_spoiler', 'bb_noparse', 'bb_underline', 'bb_strike'];
+  var MARK_TAG = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, S: 1 };
+  var SANITIZE_SEL = 'font, span:not([class]), .bb_spoiler, .bb_noparse, .bb_underline, .bb_strike, b, strong, i, em, u, s';
+
   Enhancer.prototype.sanitizeLive = function () {
-    var junk = this.live.querySelectorAll('font, span:not([class])');
-    for (var i = 0; i < junk.length; i++) {
-      var j = junk[i];
-      if (!j.parentNode) continue;
-      while (j.firstChild) j.parentNode.insertBefore(j.firstChild, j);
-      j.parentNode.removeChild(j);
+    var all = this.live.querySelectorAll(SANITIZE_SEL);
+    var junk = [], styled = [], marks = [];
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i], tag = e.tagName;
+      if (tag === 'FONT' || (tag === 'SPAN' && !e.hasAttribute('class'))) { junk.push(e); continue; }
+      if (hasAnyCls(e, SPAN_STYLE_CLS)) styled.push(e);
+      if (MARK_TAG[tag]) marks.push(e);
+    }
+    for (var j = 0; j < junk.length; j++) {
+      var k = junk[j];
+      if (!k.parentNode) continue;
+      while (k.firstChild) k.parentNode.insertBefore(k.firstChild, k);
+      k.parentNode.removeChild(k);
     }
     var sel = window.getSelection();
     var anchor = sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
-    var ws = this.live.querySelectorAll('.bb_spoiler, .bb_noparse, .bb_underline, .bb_strike');
-    for (var k = 0; k < ws.length; k++) {
-      var w = ws[k];
+    for (var m = 0; m < styled.length; m++) {
+      var w = styled[m];
       if (!w.parentNode) continue;
       var cls = (w.className || '').trim().split(/\s+/)[0];
       var inner = cls ? w.querySelector('.' + cls) : null;
@@ -1991,9 +2044,8 @@
         w.parentNode.removeChild(w);
       }
     }
-    var marks = this.live.querySelectorAll('b, strong, i, em, u, s');
-    for (var m = 0; m < marks.length; m++) {
-      var mk = marks[m];
+    for (var n = 0; n < marks.length; n++) {
+      var mk = marks[n];
       if (!mk.parentNode) continue;
       if (noZw(mk.textContent) !== '') continue;
       if (anchor && (mk === anchor || mk.contains(anchor))) continue;
@@ -3883,6 +3935,7 @@
   function init() {
     scan();
     injectReviewButtons();
+    setTimeout(gcDrafts, 1500);
     if (location.hostname === 'store.steampowered.com') {
       var retry = 0, retryTimer = setInterval(function () {
         injectReviewButtons();

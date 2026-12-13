@@ -3,7 +3,7 @@
 // @namespace    https://github.com/beerleexc/Steam-Text-Editing-Enhancer
 // @author       beerlee
 // @license      MIT
-// @version      1.4.0
+// @version      1.4.1
 // @description  steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面， 在输入框内即时预览：按Steam官方样式渲染。 提供便捷的写作辅助工具。
 // @icon         https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/refs/heads/main/assets/icon.svg
 // @supportURL   https://github.com/beerleexc/Steam-Text-Editing-Enhancer/issues/
@@ -753,7 +753,6 @@
     return hasCls(n, 'sre-line');
   }
 
-  // 标题能落脚的块：普通行，或已经是标题；代码/引用/列表本身不算
   function isHeadingBox(n) {
     if (!n || n.nodeType !== 1 || styledKind(n)) return hasAnyCls(n, HEADING_CLASS);
     return n.tagName === 'DIV' || n.tagName === 'P';
@@ -908,6 +907,14 @@
   var ICON_TABLE = SVG_OPEN + '<rect x="0.9" y="2.9" width="14.2" height="10.2" rx="1"/><line x1="0.9" y1="7" x2="15.1" y2="7"/><line x1="5.6" y1="7" x2="5.6" y2="13.1"/><line x1="10.4" y1="7" x2="10.4" y2="13.1"/></svg>';
   var ICON_LINK = SVG_OPEN + '<line x1="6.2" y1="8" x2="9.8" y2="8"/><path d="M9.8 4.5h1.6a3.5 3.5 0 0 1 0 7H9.8"/><path d="M6.2 4.5H4.6a3.5 3.5 0 0 0 0 7h1.6"/></svg>';
   var ICON_CODE = SVG_OPEN + '<path d="M5.6 2.6 1 8l4.6 5.4"/><path d="M10.4 2.6 15 8l-4.6 5.4"/></svg>';
+  var SPRITE_16 = 'https://store.steampowered.com/public/shared/images/buttons/icons_16.png?v=5';
+  function steamChevron(x) {
+    var mask = 'url(' + SPRITE_16 + ') no-repeat ' + x + 'px -16px / 320px 32px';
+    return '<i class="sre-mask" style="-webkit-mask:' + mask + ';mask:' + mask + '"></i>';
+  }
+  var ICON_EXPAND = steamChevron(-48);
+  var ICON_COLLAPSE = steamChevron(0);
+  var EXPAND_TITLES = [L('展开编辑（Esc 退出）', 'Expand editor (Esc to exit)'), L('收起编辑（Esc）', 'Collapse editor (Esc)')];
 
   var CHROME_CSS = [
     '.sre-col{box-sizing:border-box;position:relative;}',
@@ -943,6 +950,7 @@
     '.sre-live .bb_table_th,.sre-live .bb_table_td{border:1px solid #4c5c68;padding:4px 8px;}',
     '.sre-live .bb_link{cursor:text;}',
     '.sre-live .bb_blockquote{display:block;width:-webkit-fit-content;width:fit-content;min-width:6em;max-width:100%;box-sizing:border-box;cursor:text;-webkit-user-select:text;user-select:text;}',
+    '.sre-expanded .sre-live{height:auto !important;}',
     '.sre-hint{position:fixed;z-index:2147483000;white-space:nowrap;pointer-events:none;animation:sre-hint-out .35s ease 1.05s forwards;}',
     '@keyframes sre-hint-out{to{opacity:0;transform:translateY(-2px);}}',
     '.sre-dlg-mask{position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.75);}',
@@ -1061,7 +1069,6 @@
     return cs.display !== 'none' && cs.visibility !== 'hidden';
   }
 
-  // 编辑框开着才算存在（live 模式下原 textarea 被编辑器自己藏起来）
   function boxOpen(ta) {
     return shown(ta) || shown(ta.__sre && ta.__sre.live);
   }
@@ -1097,7 +1104,6 @@
     }
   }
 
-  // 恢复草稿后要把 Steam 的变更逻辑叫醒：baseline 回到恢复前的值，再补一次 input
   Enhancer.prototype.notifyRestored = function (before) {
     this.baseline = before;
     this.notifyChanged(this.ta.value);
@@ -1214,6 +1220,12 @@
     items.sort(function (x, y) { return order.indexOf(x[0]) - order.indexOf(y[0]); });
     if (!guide) bar.appendChild(tabs);
     for (var ii = 0; ii < items.length; ii++) bar.appendChild(items[ii][1]);
+    var expandBtn = null;
+    if (!guide) {
+      expandBtn = btn(ICON_EXPAND, EXPAND_TITLES[0], function () { self.toggleExpand(); });
+      bar.appendChild(expandBtn);
+    }
+    this.expandBtn = expandBtn;
 
     var live = document.createElement('div');
     live.className = 'sre-live';
@@ -1404,7 +1416,6 @@
       e.stopPropagation();
       if (localClip.swallowPaste) return;
       if (self.atLimit()) return;
-      // Shift+Cmd+V：本次粘贴走纯文本
       var plain = localClip.plainKey;
       localClip.plainKey = false;
       var cd = e.clipboardData || window.clipboardData;
@@ -1418,7 +1429,6 @@
       var res = null;
       var fresh = localClip.at && Date.now() - localClip.at < 120000;
       var sameText = !!t && (t === localClip.text || clipNorm(t) === clipNorm(localClip.text) || t === localClip.bb);
-      // 本地富文本兜底：只认 localClip.bb
       if (!plain && localClip.bb && fresh && (sameText || (!t && localClip.pending))) {
         res = { bb: localClip.bb, verbatim: '' };
         localClip.pending = false;
@@ -1458,6 +1468,7 @@
     ta.addEventListener('input', function () {
       self.markdownRules();
       if (ta.__sreSave) ta.__sreSave();
+      self.growExpanded();
     });
     ta.addEventListener('keydown', function (e) { self.onKey(e, 'source'); });
 
@@ -1635,7 +1646,6 @@
     return this.overLimit(0);
   };
 
-  // 拦下放不下的插入并说明原因，不静默吞掉
   Enhancer.prototype.refuseAdd = function (add) {
     if (!this.overLimit(add)) return false;
     hintTip(this.live, L('超出字数上限', 'Character limit reached'));
@@ -1680,7 +1690,6 @@
       e.clipboardData.setData('text/html', '<!--sre-bb:' + encodeURIComponent(bb) + '--><div class="' + CLIP_CLASS + '">' + frag.tmp.innerHTML + '</div>');
       wrote = true;
     } catch (err2) {}
-    // 一种格式都没写进去就交给原生复制/剪切，剪切也不删内容
     if (!wrote) return;
     try { e.preventDefault(); } catch (err3) {}
     e.stopPropagation();
@@ -2021,8 +2030,9 @@
       this.live.style.display = 'none';
       this.ta.style.display = '';
       this.ta.focus();
+      this.growExpanded();
     } else {
-      if (this.ta.offsetHeight > 0) {
+      if (!this.expanded && this.ta.offsetHeight > 0) {
         this.live.style.minHeight = this.ta.offsetHeight + 'px';
         this.live.style.height = this.ta.offsetHeight + 'px';
       }
@@ -2031,8 +2041,57 @@
       this.ta.style.display = 'none';
       this.live.style.display = '';
       this.live.focus();
+      this.growExpanded();
     }
     this.updateTabs();
+  };
+
+  Enhancer.prototype.toggleExpand = function () {
+    var col = this.live.parentNode;
+    if (!col || !col.classList) return;
+    var self = this;
+    var on = !this.expanded;
+    if (on) {
+      this.taH = this.ta.style.height;
+      this.expanded = true;
+      col.classList.add('sre-expanded');
+      if (!this.onExpandEsc) {
+        this.onExpandEsc = function (e) {
+          if (e.key !== 'Escape' || closeGridPop) return;
+          e.preventDefault();
+          e.stopPropagation();
+          self.toggleExpand();
+        };
+      }
+      document.addEventListener('keydown', this.onExpandEsc, true);
+    } else {
+      this.expanded = false;
+      col.classList.remove('sre-expanded');
+      document.removeEventListener('keydown', this.onExpandEsc, true);
+      this.ta.style.height = this.taH || '';
+      this.taH = '';
+    }
+    this.growExpanded();
+    var b = this.expandBtn;
+    if (b) {
+      var s = b.querySelector('span');
+      if (s) s.innerHTML = on ? ICON_COLLAPSE : ICON_EXPAND;
+      b.title = EXPAND_TITLES[on ? 1 : 0];
+      b.setAttribute('aria-label', EXPAND_TITLES[on ? 1 : 0]);
+    }
+  };
+
+  // 展开态：编辑框与预览框共用同一个内容高度，行数增减时一起涨落
+  Enhancer.prototype.growExpanded = function () {
+    if (!this.expanded) return;
+    var ta = this.ta, h;
+    if (this.mode === 'source') {
+      ta.style.height = '0px';
+      h = ta.scrollHeight;
+    } else {
+      h = this.live.offsetHeight;
+    }
+    ta.style.height = Math.max(h, 60) + 'px';
   };
 
   Enhancer.prototype.updateTabs = function () {
@@ -2077,7 +2136,6 @@
     return null;
   };
 
-  // 空表格判定：每一格都没有文字（占位字也算内容）
   Enhancer.prototype.tableEmpty = function (tbl) {
     var cells = tbl.querySelectorAll('td, th');
     for (var i = 0; i < cells.length; i++) {
@@ -2129,7 +2187,6 @@
     var w = document.createTreeWalker(last, NodeFilter.SHOW_TEXT, null), n, b = null;
     while ((n = w.nextNode())) b = n;
     if (!a || !b) return;
-    // 选区边界落在文本节点，供原样还原
     var rr = document.createRange();
     rr.setStart(a, 0);
     rr.setEnd(b, b.nodeValue.length);
@@ -2412,7 +2469,6 @@
       if (codeLines.length <= 1 && noZw(sbx.box.textContent) === '') return this.exitEmptyBlock(sbx.box);
     }
 
-    // 光标在表格里且格子全空：删除键清掉整张表
     var tbl = this.caretTable();
     if (tbl && this.tableEmpty(tbl)) return this.exitEmptyBlock(tbl);
 
@@ -2740,7 +2796,6 @@
         last = wrapRange(r);
         first = last;
       }
-      // 保留选区供二次点击取消
       if (first) this.selectInline(first, last);
       this.afterCommand();
       return;
@@ -2765,7 +2820,6 @@
     this.afterCommand();
   };
 
-  // 没有选区也没有光标时，拿最后一行有字的行块，别让按钮点了没反应
   Enhancer.prototype.headingTarget = function () {
     var first = null;
     for (var i = this.live.children.length - 1; i >= 0; i--) {
@@ -2779,7 +2833,6 @@
     return this.live.lastElementChild;
   };
 
-  // 标题只能落在行块上；整块选中引用时取光标那一行，列表项里没有标题
   Enhancer.prototype.headingLines = function (blocks) {
     var out = [], i;
     for (i = 0; i < blocks.length; i++) {
@@ -2794,7 +2847,6 @@
     return out;
   };
 
-  // 标题退回正文：顶层行就地换 class，引用里的标题套着行只能拆开
   Enhancer.prototype.demoteHeading = function (b) {
     if (b.parentNode === this.live && !Array.prototype.some.call(b.children, isBlockEl)) {
       b.className = 'sre-line';
@@ -3628,11 +3680,10 @@
     body.appendChild(label);
     pop.appendChild(body);
 
-    var up = anchor.parentElement, clipper = null;
-    while (up && up !== document.body) {
+    var clipper = null;
+    for (var up = anchor.parentElement; up && up !== document.body; up = up.parentElement) {
       var ocs = getComputedStyle(up);
       if (ocs.overflowX !== 'visible' || ocs.overflowY !== 'visible') clipper = up;
-      up = up.parentElement;
     }
     var host = clipper ? clipper.parentElement : self.live.parentNode;
     var hostPos = host.style.position;
@@ -3641,7 +3692,7 @@
     var hr = host.getBoundingClientRect();
     var ar = anchor.getBoundingClientRect();
     pop.style.left = Math.max(0, Math.round(ar.right - hr.left - pop.offsetWidth)) + 'px';
-    pop.style.top = Math.round(ar.bottom - hr.top) + 'px';
+    pop.style.top = Math.max(0, Math.round(ar.bottom - hr.top)) + 'px';
     function close() {
       if (closeGridPop === close) closeGridPop = null;
       document.removeEventListener('mousedown', onDoc, true);

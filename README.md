@@ -63,7 +63,7 @@ steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面，
 | Safari（Mac/Iphone）  | [Stay](https://apps.apple.com/cn/app/stay-for-safari-用户脚本与广告拦截插件/id1591620171) 或 [Userscripts](https://apps.apple.com/app/userscripts/id1463298887)|
 |     Steam 客户端      | [Steamcommunity 302](https://www.dogfight360.com/blog/18682/) 或 [Scriptcat](https://scriptcat.org/zh-CN)|
 
-安装用户脚本管理器后访问上述页面即可自动生效。预览模式文本即时渲染，切到撰写模式下查看源码；选中文字点击相应的工具栏按钮即可套格式。
+安装用户脚本管理器后访问上述页面即可自动生效。预览模式文本即时渲染，切到撰写模式下查看源码；选中文字点击相应的工具栏按钮即应用相应的格式。
 
 ## 📥 安装地址 
 

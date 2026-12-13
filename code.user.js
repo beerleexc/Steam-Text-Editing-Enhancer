@@ -3,8 +3,8 @@
 // @namespace    https://github.com/beerleexc/Steam-Text-Editing-Enhancer
 // @author       beerlee
 // @license      MIT
-// @version      1.4.1
-// @description  steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面， 在输入框内即时预览：按Steam官方样式渲染。 提供便捷的写作辅助工具。
+// @version      1.4.2
+// @description  steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面， 在输入框内即时预览：按Steam官方样式渲染。 提供便捷的写作辅助体验。
 // @icon         https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/refs/heads/main/assets/icon.svg
 // @supportURL   https://github.com/beerleexc/Steam-Text-Editing-Enhancer/issues/
 // @match        https://store.steampowered.com/app/*
@@ -907,33 +907,44 @@
   var ICON_TABLE = SVG_OPEN + '<rect x="0.9" y="2.9" width="14.2" height="10.2" rx="1"/><line x1="0.9" y1="7" x2="15.1" y2="7"/><line x1="5.6" y1="7" x2="5.6" y2="13.1"/><line x1="10.4" y1="7" x2="10.4" y2="13.1"/></svg>';
   var ICON_LINK = SVG_OPEN + '<line x1="6.2" y1="8" x2="9.8" y2="8"/><path d="M9.8 4.5h1.6a3.5 3.5 0 0 1 0 7H9.8"/><path d="M6.2 4.5H4.6a3.5 3.5 0 0 0 0 7h1.6"/></svg>';
   var ICON_CODE = SVG_OPEN + '<path d="M5.6 2.6 1 8l4.6 5.4"/><path d="M10.4 2.6 15 8l-4.6 5.4"/></svg>';
-  var SPRITE_16 = 'https://store.steampowered.com/public/shared/images/buttons/icons_16.png?v=5';
-  function steamChevron(x) {
-    var mask = 'url(' + SPRITE_16 + ') no-repeat ' + x + 'px -16px / 320px 32px';
-    return '<i class="sre-mask" style="-webkit-mask:' + mask + ';mask:' + mask + '"></i>';
+  function steamChevron(down) {
+    var d = down
+      ? 'M3.5 4.5 L8 9 L12.5 4.5 M3.5 9.5 L8 14 L12.5 9.5'
+      : 'M3.5 11.5 L8 7 L12.5 11.5 M3.5 6.5 L8 2 L12.5 6.5';
+    return '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg>';
   }
-  var ICON_EXPAND = steamChevron(-48);
-  var ICON_COLLAPSE = steamChevron(0);
+  var ICON_EXPAND = steamChevron(true);
+  var ICON_COLLAPSE = steamChevron(false);
   var EXPAND_TITLES = [L('展开编辑（Esc 退出）', 'Expand editor (Esc to exit)'), L('收起编辑（Esc）', 'Collapse editor (Esc)')];
+
+  // 社区页（评测与指南同域）的预览/撰写按钮沿用指南区样式，商店页保留原来的深蓝标签
+  var COMMUNITY_UI = location.hostname === 'steamcommunity.com';
 
   var CHROME_CSS = [
     '.sre-col{box-sizing:border-box;position:relative;}',
-    '.sre-wrap{margin-top:6px;}',
+    '.sre-wrap{position:relative;margin-top:6px;}',
     '.sre-bar{display:flex;align-items:center;flex-wrap:nowrap;gap:2px;overflow-x:auto;}',
-    '.sre-bar a.btnv6_blue_hoverfade:not(.sre-tab){flex:1 1 0;min-width:34px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;}',
-    '.sre-bar a.btnv6_blue_hoverfade:not(.sre-tab) span{display:flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;font-size:13px;line-height:1;}',
+    '.sre-bar a.btnv6_blue_hoverfade:not(.sre-tab):not(.sre-mode){flex:1 1 0;min-width:34px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;}',
+    '.sre-bar a.btnv6_blue_hoverfade:not(.sre-tab):not(.sre-mode) span{display:flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;font-size:13px;line-height:1;}',
     '.sre-bar a.sre-btn[data-sre-block].sre-off{opacity:.35;cursor:default;}',
-    '.sre-tabs{display:inline-flex;align-items:stretch;height:24px;margin-right:0;border-radius:2px;overflow:hidden;box-sizing:border-box;flex:0 0 auto;}',
-    '.sre-modes{display:inline-flex;align-items:stretch;height:30px;gap:0;flex:1 1 auto;min-width:0;max-width:220px;border-radius:2px;overflow:hidden;}',
-    '.sre-bar a.sre-tab{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;height:100%;padding:0 13px;border:0;box-sizing:border-box;position:relative;font-size:13px;line-height:1;cursor:pointer;text-decoration:none;white-space:nowrap;}',
-    '.sre-bar a.sre-tab span{display:inline-flex;align-items:center;justify-content:center;}',
+    '.sre-tabs,.sre-modes{display:inline-flex;align-items:stretch;box-sizing:border-box;border-radius:2px;overflow:hidden;}',
+    '.sre-tabs{height:24px;margin-right:0;flex:0 0 auto;}',
+    '.sre-modes{height:30px;gap:0;flex:0 0 auto;max-width:220px;}',
+    '.sre-bar:not(.sre-guide) .sre-modes{height:24px;}',
+    '.sre-bar a.sre-tab,.sre-bar a.sre-mode{position:relative;margin:0;border:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;cursor:pointer;text-decoration:none;}',
+    '.sre-bar a.sre-tab{flex:0 0 auto;height:100%;padding:0 13px;font-size:13px;line-height:1;}',
+    '.sre-bar a.sre-tab > span{display:inline-flex;align-items:center;justify-content:center;}',
     '.sre-bar a.sre-tab:not(.sre-active){color:#67c1f5;background:#243a4f;}',
     '.sre-bar a.sre-tab:not(.sre-active):hover{color:#fff;background:#417a9b;background:linear-gradient(-60deg,#417a9b 5%,#67c1f5 95%);}',
     '.sre-bar a.sre-tab.sre-active{color:#67c1f5;background:rgba(103,193,245,.2);}',
-    '.sre-bar a.sre-tab.sre-active::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:' + ACCENT_BLUE + ';pointer-events:none;}',
-    '.sre-bar a.sre-mode{position:relative;margin:0;border-radius:0;box-sizing:border-box;flex:1 1 auto;min-width:0;white-space:nowrap;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;}',
-    '.sre-bar a.sre-mode.sre-active::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:' + ACCENT_BLUE + ';pointer-events:none;}',
-    '.sre-bar a.sre-mode > span{padding:0;}',
+    '.sre-bar a.sre-mode{flex:0 0 auto;padding:1px;border-radius:2px;color:#67c1f5;background:rgba(0,0,0,.5);}',
+    '.sre-bar a.sre-mode > span{padding:0 5px;font-size:12px;line-height:20px;border-radius:2px;background:transparent;}',
+    '.sre-bar:not(.sre-guide) a.sre-mode{height:24px;padding:0 13px;border-radius:0;}',
+    '.sre-bar:not(.sre-guide) a.sre-mode > span{padding:0;font-size:13px;line-height:1;border-radius:0;}',
+    '.sre-bar a.sre-mode:not(.sre-active):hover{color:#fff;background:rgba(102,192,244,.4);}',
+    '.sre-bar:not(.sre-guide) a.sre-mode:not(.sre-active):hover{color:#fff !important;background:#417a9b;background:linear-gradient(-60deg,#417a9b 5%,#67c1f5 95%);}',
+    '.sre-bar a.sre-mode.sre-active{color:#fff !important;background:rgba(102,192,244,.2);}',
+    '.sre-bar a.sre-tab.sre-active::after,.sre-bar a.sre-mode.sre-active::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:' + ACCENT_BLUE + ';pointer-events:none;}',
     '.sre-bar a.sre-btn svg,.sre-bar a.sre-btn img{display:block;width:16px;height:16px;flex:0 0 auto;}',
     '.sre-bar a.sre-btn .sre-mask{display:block;width:16px;height:16px;flex:0 0 auto;font-style:normal;background-color:currentColor;}',
     '.sre-bar.sre-guide a.sre-btn > span{color:#acacac;}',
@@ -1175,10 +1186,10 @@
     }
 
     var tabs = document.createElement('div');
-    tabs.className = guide ? 'sre-modes' : 'sre-tabs';
+    tabs.className = COMMUNITY_UI ? 'sre-modes' : 'sre-tabs';
     function tab(label, title, mode) {
       var a = document.createElement('a');
-      a.className = guide ? 'sre-mode btn_grey_black btn_small_thin' : 'sre-tab';
+      a.className = COMMUNITY_UI ? 'sre-mode btn_grey_black btn_small_thin' : 'sre-tab';
       a.href = 'javascript:void(0)';
       var s = document.createElement('span');
       s.textContent = label;
@@ -1233,6 +1244,7 @@
     live.spellcheck = false;
     var cs = getComputedStyle(ta);
     var taH = ta.offsetHeight || 160;
+    this.baseH = taH;
 
     live.style.cssText = 'width:100%;' +
       'box-sizing:border-box;' +
@@ -1469,6 +1481,7 @@
       self.markdownRules();
       if (ta.__sreSave) ta.__sreSave();
       self.growExpanded();
+      self.fitEditor();
     });
     ta.addEventListener('keydown', function (e) { self.onKey(e, 'source'); });
 
@@ -2043,6 +2056,7 @@
       this.live.focus();
       this.growExpanded();
     }
+    this.fitEditor();
     this.updateTabs();
   };
 
@@ -2068,8 +2082,11 @@
       this.expanded = false;
       col.classList.remove('sre-expanded');
       document.removeEventListener('keydown', this.onExpandEsc, true);
-      this.ta.style.height = this.taH || '';
+      var base = this.baseH || 160;
+      this.live.style.height = base + 'px';
+      this.live.style.minHeight = base + 'px';
       this.taH = '';
+      this.fitEditor();
     }
     this.growExpanded();
     var b = this.expandBtn;
@@ -2091,13 +2108,24 @@
     } else {
       h = this.live.offsetHeight;
     }
-    ta.style.height = Math.max(h, 60) + 'px';
+    ta.style.height = Math.max(h + 4, 60) + 'px';
+  };
+
+  // 编辑框不可滚动时（商店页 textarea 是 overflow:hidden）按内容撑开，否则文字被裁掉
+  Enhancer.prototype.fitEditor = function () {
+    var ta = this.ta;
+    if (!ta || this.mode !== 'source' || this.expanded) return;
+    var base = this.baseH || 160;
+    var ov = getComputedStyle(ta).overflowY;
+    if (ov !== 'hidden' && ov !== 'clip') { ta.style.height = base + 'px'; return; }
+    ta.style.height = '0px';
+    ta.style.height = Math.max(ta.scrollHeight + 4, base) + 'px';
   };
 
   Enhancer.prototype.updateTabs = function () {
     var on = this.mode === 'source' ? this.tabWrite : this.tabPreview;
     var off = this.mode === 'source' ? this.tabPreview : this.tabWrite;
-    if (on) { on.classList.add('sre-active'); if (this.guide) on.classList.add('btn_active'); }
+    if (on) { on.classList.add('sre-active'); if (COMMUNITY_UI) on.classList.add('btn_active'); }
     if (off) { off.classList.remove('sre-active', 'btn_active'); }
     this.refreshBlockState();
   };

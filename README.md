@@ -52,6 +52,7 @@ steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面，
   <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-18.57.01.png" alt="超链接添加" /></p>
 
   <h2>自定义表格</h2>
+  最多支持 9 x 9 的表格扩展。
   <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-18.48.56.png" alt="自定义表格" /></p>
 </div>
 

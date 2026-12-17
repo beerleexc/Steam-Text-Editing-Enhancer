@@ -93,7 +93,7 @@ steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面，
 ## beerlee：Steam-Wishlist-Enhancer
 作者: [beerlee](https://github.com/beerleexc)
 - [GreasyFork](https://greasyfork.org/zh-CN/scripts/605431)
-- [GitHub](https://github.com/beerleexc/Steam-Wsihlist-Enhancer)
+- [GitHub](https://github.com/beerleexc/Steam-Wishlist-Enhancer)
 
 ## beerlee：Steam-Registerkey-Enhancer
 作者: [beerlee](https://github.com/beerleexc)

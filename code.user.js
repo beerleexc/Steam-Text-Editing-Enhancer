@@ -3,7 +3,7 @@
 // @namespace    Steam Text Editing Enhancer
 // @author       beerlee
 // @license      MIT
-// @version      1.5.0
+// @version      1.5.1
 // @description  适用于 steam 评测、steam 指南、steam 动态、个人资料的文本编辑，在输入框内按Steam官方样式进行实时渲染，提供便捷的写作辅助体验。
 // @icon         https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/refs/heads/main/assets/icon.svg
 // @supportURL   https://github.com/beerleexc/Steam-Text-Editing-Enhancer/issues/
@@ -2520,13 +2520,11 @@
     var col = this.live && this.live.parentElement;
     var box = col && col.parentElement;
     var target = (box && box !== document.body ? box.getBoundingClientRect().left : this.live.getBoundingClientRect().left);
-    var anchorEl = (bar && bar.querySelector('.sre-modes, .sre-tabs')) || (bar && bar.firstElementChild) || wrap;
-    // 闭环校正到第一个按钮（撰写/预览）与输入框外框左边缘精确对齐
-    for (var k = 0; k < 4; k++) {
-      var diff = Math.round(target - anchorEl.getBoundingClientRect().left);
-      if (!diff) break;
-      wrap.style.marginLeft = ((parseFloat(wrap.style.marginLeft) || 0) + diff) + 'px';
-    }
+    // 行内最左侧就是 wrap：扣除当前左外边距得到它的自然起点，再补到输入框外框左边缘。
+    // 不测量工具条内部按钮：它们会随横向滚动位移，且加大 margin 会反过来压缩 wrap 宽度，闭环校正会被带偏
+    var curMargin = parseFloat(wrap.style.marginLeft) || 0;
+    var naturalLeft = wrap.getBoundingClientRect().left - curMargin;
+    wrap.style.marginLeft = Math.max(0, Math.round(target - naturalLeft)) + 'px';
     var ref = ctn.querySelector('.blotter_appselect') ||
       ctn.querySelector('#blotter_statuspost_submit') ||
       ctn.querySelector('.emoticon_button') ||
@@ -4291,8 +4289,7 @@
       else ta.__srePendingDraft = draft;
     }
     ta.__sre = new Enhancer(ta);
-    // React（如「分享到动态」弹窗）与资料编辑页概要框的 value 写入绕过 React 自身 setter（走原型原生 setter），
-    // 让 value 变化不更新 valueTracker，随后的 input 事件才能触发 onChange
+    // React（如「分享到动态」弹窗）与资料编辑页概要框的 value 写入绕过 React 自身 setter（走原型原生 setter），让 value 变化不更新 valueTracker，随后的 input 事件才能触发 onChange
     var protoDesc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
     var valDesc = (ta.__sre && ta.__sre.profileSummary) ? protoDesc :
       (Object.getOwnPropertyDescriptor(ta, 'value') || protoDesc);
@@ -4424,9 +4421,7 @@
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') flushDrafts();
     });
-
-    // React 页面（如资料编辑页概要框）的输入框可能晚于 DOMContentLoaded 渲染：
-    // 用一组递增延迟的重试兜底，之后的动态插入交给 MutationObserver
+    
     var delays = [80, 200, 400, 800, 1500, 2500, 4000];
     (function retry(i) {
       if (i >= delays.length) return;

@@ -1,25 +1,32 @@
 // ==UserScript==
-// @name         Steam Text Editing Enhancer
-// @namespace    https://github.com/beerleexc/Steam-Text-Editing-Enhancer
+// @name         Steam文本编辑器
+// @namespace    Steam Text Editing Enhancer
 // @author       beerlee
 // @license      MIT
-// @version      1.4.3
-// @description  steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面， 在输入框内按Steam官方样式进行实时渲染，提供便捷的写作辅助体验。
+// @version      1.5.0
+// @description  适用于 steam 评测、steam 指南、steam 动态、个人资料的文本编辑，在输入框内按Steam官方样式进行实时渲染，提供便捷的写作辅助体验。
 // @icon         https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/refs/heads/main/assets/icon.svg
 // @supportURL   https://github.com/beerleexc/Steam-Text-Editing-Enhancer/issues/
 // @match        https://store.steampowered.com/app/*
 // @match        https://steamcommunity.com/id/*/recommended/*
 // @match        https://steamcommunity.com/profiles/*/recommended/*
 // @match        https://steamcommunity.com/sharedfiles/editguidesubsection/*
+// @match        https://steamcommunity.com/*/home/*
+// @match        https://steamcommunity.com/*/home
+// @match        https://steamcommunity.com/*/edit/info
 // @grant        GM_setValue
 // @grant        GM_getValue
 // @grant        GM_deleteValue
 // @grant        GM_listValues
-// @run-at       document-idle
+// @run-at       document-start
 // ==/UserScript==
 
 (function () {
   'use strict';
+
+  // 同一页面只运行一次，避免重复注入导致重复挂载
+  if (document.documentElement && document.documentElement.hasAttribute('data-sre-booted')) return;
+  if (document.documentElement) document.documentElement.setAttribute('data-sre-booted', '1');
 
   var ALIAS = { s: 'strike', sp: 'spoiler', q: 'quote', ul: 'list', ol: 'olist' };
   var KNOWN = {
@@ -477,6 +484,13 @@
   var selRaf = 0;
 
   document.addEventListener('selectionchange', function () {
+    var curSel = window.getSelection();
+    if (curSel && curSel.rangeCount) {
+      var curRange = curSel.getRangeAt(0);
+      var curInst = instForRange(curRange);
+      // 同步 textarea 光标不能等 rAF：后台标签页 rAF 会被挂起，原生控件会按旧光标插入
+      if (curInst && curInst.mode === 'live') curInst.syncNativeCaret();
+    }
     if (selRaf) return;
     selRaf = requestAnimationFrame(function () {
       selRaf = 0;
@@ -898,6 +912,37 @@
     return inner2 + '\n';
   }
 
+  // ---- live 光标 ↔ textarea 源码光标映射（原生对话框按其 selectionStart 插入内容） ----
+  var CLOSE_MARKS = { B: 4, STRONG: 4, I: 4, EM: 4, U: 4, BLOCKQUOTE: 8, H1: 5, H2: 5, H3: 5, PRE: 7, UL: 7, OL: 8, TABLE: 8 };
+
+  function closeMarkLen(el) {
+    if (hasCls(el, 'bb_strike')) return 9;
+    if (hasCls(el, 'bb_spoiler')) return 10;
+    if (hasCls(el, 'bb_underline')) return 4;
+    return CLOSE_MARKS[el.tagName] || 0;
+  }
+
+  function blockHasStuff(n) {
+    if (!n) return false;
+    if (n.nodeType === 3) return noZw(n.nodeValue).trim() !== '';
+    if (n.nodeType !== 1) return false;
+    if (hasCls(n, 'sre-gap') || hasCls(n, 'bb_quoteauthor')) return false;
+    if (n.tagName === 'BR') return false;
+    if (n.tagName === 'HR' || hasCls(n, 'bb_hr')) return true;
+    if (n.querySelector && n.querySelector('hr,img,table,ul,ol,blockquote,.bb_code')) return true;
+    return noZw(n.textContent || '').trim() !== '';
+  }
+
+  // 两版源码的最小差异：插入位置与插入文本
+  function diffInsert(a, b) {
+    if (a === b) return null;
+    var max = Math.min(a.length, b.length), p = 0;
+    while (p < max && a.charCodeAt(p) === b.charCodeAt(p)) p++;
+    var s = 0;
+    while (s < max - p && a.charCodeAt(a.length - 1 - s) === b.charCodeAt(b.length - 1 - s)) s++;
+    return { at: p, text: b.slice(p, b.length - s) };
+  }
+
   // 注入样式：工具条、弹窗、表格选择器、预览渲染的 CSS
   var ACCENT_BLUE = '#1a9fff';
   var PANEL_BG = '#25282d';
@@ -931,6 +976,14 @@
   var CHROME_CSS = [
     '.sre-col{box-sizing:border-box;position:relative;}',
     '.sre-wrap{position:relative;margin-top:6px;}',
+    // 状态发布页：编辑栏放到 .blotter_status_submit_ctn 左侧，与原生控件同排居中对齐
+    '.blotter_status_submit_ctn.sre-status-ctn{display:flex !important;flex-direction:row-reverse;align-items:center;flex-wrap:nowrap;}',
+    '.blotter_status_submit_ctn.sre-status-ctn>*:not(.sre-status-wrap){float:none !important;flex:0 0 auto;}',
+    '.sre-status-wrap{flex:1 1 auto;min-width:0;margin-top:0;margin-right:8px;box-sizing:border-box;overflow:hidden;}',
+    // 按钮行与「添加游戏标签」同高；经典滚动条会占高度，向下溢出显示在按钮行下方，不挤压按钮也不撑高底行
+    '.sre-status-wrap .sre-bar{height:24px;position:relative;overflow-x:auto;overflow-y:hidden;}',
+    '.sre-status-wrap .sre-bar a.btnv6_blue_hoverfade:not(.sre-tab):not(.sre-mode){flex:0 0 24px;min-width:24px;width:24px;height:100%;}',
+    '.sre-status-wrap .sre-tabs{height:100%;flex:0 0 auto;}',
     '.sre-bar{display:flex;align-items:center;flex-wrap:nowrap;gap:2px;overflow-x:auto;}',
     '.sre-bar a.btnv6_blue_hoverfade:not(.sre-tab):not(.sre-mode){flex:1 1 0;min-width:34px;height:24px;padding:0;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;}',
     '.sre-bar a.btnv6_blue_hoverfade:not(.sre-tab):not(.sre-mode) span{display:flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;font-size:13px;line-height:1;}',
@@ -953,13 +1006,20 @@
     '.sre-bar:not(.sre-guide) a.sre-mode:not(.sre-active):hover{color:#fff !important;background:#417a9b;background:linear-gradient(-60deg,#417a9b 5%,#67c1f5 95%);}',
     '.sre-bar a.sre-mode.sre-active{color:#fff !important;background:rgba(102,192,244,.2);}',
     '.sre-bar a.sre-tab.sre-active::after,.sre-bar a.sre-mode.sre-active::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:' + ACCENT_BLUE + ';pointer-events:none;}',
+    // 个人资料编辑页概要框：按钮等分撑满表情按钮所在行，并与表情按钮同高（高度由 alignStatusBar 对齐）
+    '.sre-summary-ctn{display:flex !important;flex-direction:row-reverse;align-items:center;flex-wrap:nowrap;}',
+    '.sre-summary-ctn>*:not(.sre-status-wrap){flex:0 0 auto;}',
+    '.sre-summary-ctn .sre-bar{height:auto;}',
+    '.sre-summary-ctn .sre-bar a.btnv6_blue_hoverfade:not(.sre-tab):not(.sre-mode){flex:1 1 0;min-width:28px;width:auto;height:100%;border-radius:2px;}',
+    '.sre-summary-ctn .sre-bar .sre-tabs,.sre-summary-ctn .sre-bar .sre-modes{height:100%;flex:0 0 auto;max-width:none;}',
+    '.sre-summary-ctn .sre-bar .sre-modes a.sre-mode{height:100%;padding:0 12px;border-radius:2px;}',
+    '.sre-summary-ctn .sre-bar .sre-modes a.sre-mode > span{padding:0;font-size:13px;line-height:1;border-radius:0;}',
     '.sre-bar a.sre-btn svg,.sre-bar a.sre-btn img{display:block;width:16px;height:16px;flex:0 0 auto;}',
     '.sre-bar a.sre-btn .sre-mask{display:block;width:16px;height:16px;flex:0 0 auto;font-style:normal;background-color:currentColor;}',
-    '.sre-bar.sre-guide a.sre-btn > span{color:#acacac;}',
     '.sre-bar.sre-guide{flex:1 1 auto;flex-wrap:nowrap;gap:4px 3.5px;overflow-x:visible;}',
     '.sre-bar.sre-guide>a{flex:0 0 auto;}',
     '.sre-bar.sre-guide a.sre-btn{display:flex;align-items:center;justify-content:center;box-sizing:border-box;width:24px;height:30px;padding:4px;}',
-    '.sre-bar.sre-guide a.sre-btn > span{display:flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;font-size:13px;line-height:1;}',
+    '.sre-bar.sre-guide a.sre-btn > span{color:#acacac;display:flex;align-items:center;justify-content:center;width:16px;height:16px;padding:0;font-size:13px;line-height:1;}',
     '.sre-live{outline:none;overflow:auto;word-wrap:break-word;white-space:pre-wrap;cursor:text;}',
     '.sre-live .sre-line{min-height:1em;}',
     '.sre-live .sre-gap{min-height:.55em;line-height:.55em;}',
@@ -1176,6 +1236,38 @@
     }
   }
 
+  // 状态发布页底部的操作行（与「添加游戏标签 / 表情 / 发布」同行）
+  function findStatusSubmitCtn(ta) {
+    if (!ta || !ta.parentElement) return null;
+    if (ta.id !== 'blotter_statuspost_textarea' && ta.getAttribute('name') !== 'status_text') return null;
+    var n = ta.parentElement;
+    for (var d = 0; n && d < 6; d++, n = n.parentElement) {
+      if (n.id === 'modalContent') return null;
+      if (n.classList && n.classList.contains('blotter_status_submit_ctn')) return n;
+      var c = n.querySelector && n.querySelector('.blotter_status_submit_ctn');
+      if (c) return c;
+    }
+    return null;
+  }
+
+  // 个人资料编辑页（/profiles|/id/xxx/edit/info）的「概要」框：React 受控 textarea + 行内表情按钮
+  // 结构：div > textarea[name="summary"] + div(row-reverse flex，内含表情按钮)
+  function isProfileSummary(ta) {
+    return !!(ta && ta.tagName === 'TEXTAREA' && ta.getAttribute('name') === 'summary' &&
+      /\/edit\/info\/?$/i.test(location.pathname));
+  }
+
+  function findSummaryRow(ta) {
+    if (!isProfileSummary(ta) || !ta.parentElement) return null;
+    var kids = ta.parentElement.children;
+    for (var i = 0; i < kids.length; i++) {
+      var c = kids[i];
+      if (c === ta || c.tagName !== 'DIV') continue;
+      if (c.querySelector('button')) return c;
+    }
+    return null;
+  }
+
   // Enhancer 编辑器实例：接管 textarea，构建工具条与实时预览区
   function Enhancer(textarea) {
     this.ta = textarea;
@@ -1185,6 +1277,7 @@
     this.clipText = '';
     this.controls = guideControls(textarea);
     this.guide = !!this.controls;
+    this.profileSummary = isProfileSummary(textarea);
     this.baseline = textarea.value;
     this.syncing = false;
     this.inRule = false;
@@ -1197,6 +1290,7 @@
     var ta = this.ta;
     var guide = this.guide;
     var controls = this.controls;
+    var summaryRow = this.profileSummary ? findSummaryRow(ta) : null;
     instances.push(self);
 
     var bar = document.createElement('div');
@@ -1304,10 +1398,19 @@
     this.reloadLive();
 
     var originalWidth = ta.offsetWidth || 600;
+    // 原生输入框宽度由父容器决定时（如动态页的响应式布局），编辑容器改为跟随父容器宽度，
+    // 窗口尺寸变化后输入框能同步伸缩；否则保留原始固定宽度（评测弹窗、指南页等）
+    var hostEl = ta.parentElement;
+    this.hostEl = hostEl;
+    var hostCs = hostEl ? getComputedStyle(hostEl) : null;
+    var hostInner = hostEl && hostCs
+      ? hostEl.clientWidth - (parseFloat(hostCs.paddingLeft) || 0) - (parseFloat(hostCs.paddingRight) || 0)
+      : 0;
+    var fluidWidth = hostInner > 0 && Math.abs(originalWidth - hostInner) <= 12;
 
     var col = document.createElement('div');
     col.className = 'sre-col';
-    col.style.width = originalWidth + 'px';
+    col.style.width = fluidWidth ? '100%' : originalWidth + 'px';
     col.style.maxWidth = '100%';
     col.style.boxSizing = 'border-box';
 
@@ -1335,8 +1438,22 @@
       var wrap = document.createElement('div');
       wrap.className = 'sre-wrap';
       wrap.appendChild(bar);
-      col.appendChild(wrap);
+      var statusCtn = findStatusSubmitCtn(ta);
+      var rowCtn = statusCtn || summaryRow;
+      if (rowCtn) {
+        // 状态发布页底行 / 概要框表情行（row-reverse flex）：追加在末尾即显示于最左侧
+        rowCtn.classList.add(statusCtn ? 'sre-status-ctn' : 'sre-summary-ctn');
+        wrap.classList.add('sre-status-wrap');
+        this.statusWrap = wrap;
+        this.statusCtn = rowCtn;
+        this.statusBar = bar;
+        rowCtn.appendChild(wrap);
+        this.watchRow();
+      } else {
+        col.appendChild(wrap);
+      }
     }
+    self.autoGrow();
 
     live.addEventListener('compositionstart', function () { self.composing = true; });
     live.addEventListener('compositionend', function () {
@@ -1518,6 +1635,7 @@
     col.addEventListener('copy', function (e) { if (fromOutsideLive(e)) self.onCopyCut(e, false); }, true);
     col.addEventListener('cut', function (e) { if (fromOutsideLive(e)) self.onCopyCut(e, true); }, true);
     ta.addEventListener('input', function () {
+      if (self.reactSyncing) return;
       if (!self.inRule) {
         self.inRule = true;
         try { self.markdownRules(); } finally { self.inRule = false; }
@@ -1900,11 +2018,37 @@
     }
   };
 
-  Enhancer.prototype.externalWrite = function (v) {
+  Enhancer.prototype.externalWrite = function (v, prev) {
     if (this.mode !== 'live') return;
+    var target = -1;
+    if (typeof prev === 'string' && prev !== v) {
+      var info = diffInsert(prev, v);
+      if (info) {
+        // 原生对话框（如图片）常写到 textarea 的旧光标（多为开头/末尾）：改放到实时编辑区光标处
+        var lr = this.liveRange();
+        var q = lr ? this.sourceOffsetOf(lr.startContainer, lr.startOffset) :
+          (this.liveCaretSource == null ? -1 : this.liveCaretSource);
+        if (q >= 0 && q !== info.at && info.text && (info.at === prev.length || info.at === 0)) {
+          var fixed = prev.slice(0, q) + info.text + prev.slice(q);
+          if (fixed !== v) {
+            v = fixed;
+            this.syncing = true;
+            try { this.ta.value = v; } catch (e) {}
+            this.syncing = false;
+          }
+          target = q + info.text.length;
+        } else {
+          target = info.at + info.text.length;
+        }
+      }
+    }
     this.reloadLive();
-    var last = this.live.lastElementChild;
-    if (last && document.activeElement === this.live) this.setCaret(last, true);
+    var active = this === activeInst || document.activeElement === this.live;
+    if (active) {
+      if (target >= 0) this.setCaretBySourceOffset(target);
+      else if (this.live.lastElementChild) this.setCaret(this.live.lastElementChild, true);
+      this.syncNativeCaret();
+    }
     if (this.ta.__sreSave) this.ta.__sreSave();
     this.notifyChanged(v);
     this.refreshBlockState();
@@ -1916,6 +2060,22 @@
     this.ensureTrailingLine();
     this.ensureSpoilerEscapes();
     if (!this.skipHistory) this.resetHistory();
+    this.autoGrow();
+  };
+
+  // 概要框：原生 textarea 随内容撑高，实时编辑区保持一致
+  Enhancer.prototype.autoGrow = function () {
+    var live = this.live;
+    if (!live || this.mode !== 'live' || this.expanded || !this.profileSummary) return;
+    if (!live.getClientRects().length) return;
+    var minH = this.baseH || 96;
+    var maxH = 480;
+    live.style.height = 'auto';
+    var cs = getComputedStyle(live);
+    var need = live.scrollHeight + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+    var h = Math.max(minH, Math.min(need, maxH));
+    live.style.height = h + 'px';
+    live.style.overflowY = need > maxH ? 'auto' : 'hidden';
   };
 
   // 撤销历史：自建记账，避免 Cmd+Z 跳回上一篇文档
@@ -1927,6 +2087,152 @@
     this.lastSnap = { v: this.ta.value, off: -1, at: Date.now() };
     this.lastKind = '';
     this.typeStart = 0;
+  };
+
+  // 实时编辑区光标 → 源码（BBCode）偏移：与 syncFromLive 走同一序列化路径
+  Enhancer.prototype.sourceOffsetOf = function (node, off) {
+    var live = this.live;
+    if (!live) return -1;
+    var r = document.createRange();
+    try { r.setStart(live, 0); r.setEnd(node, off); } catch (e) { return -1; }
+    var blk = node === live ? null : node;
+    while (blk && blk.parentNode !== live) blk = blk.parentNode;
+    if (blk && blk.nodeType !== 1) blk = null;
+    var tmp = document.createElement('div');
+    tmp.appendChild(r.cloneContents());
+    var bb = serBlocks(tmp, false);
+    var hadNl = bb.charCodeAt(bb.length - 1) === 10;
+    if (hadNl) bb = bb.slice(0, -1);
+    // cloneContents 会给跨越光标的祖先补上闭合标记，光标在其内部时要扣掉
+    var p = node.nodeType === 1 ? node : node.parentNode;
+    while (p && p !== live) {
+      var chk = document.createRange();
+      try { chk.setStart(node, off); chk.setEnd(p, p.childNodes.length); } catch (e2) { break; }
+      if (!chk.collapsed) bb = bb.slice(0, Math.max(0, bb.length - closeMarkLen(p)));
+      p = p.parentNode;
+    }
+    if (hadNl) {
+      // 末尾换行是序列化器按块补的：只有光标在该块开头、且后面还有内容（含后续块）时，
+      // 它才是块分隔换行需要保留；块内/块尾/文档尾都不应计入
+      var atBlockStart = false, afterAny = false;
+      if (blk) {
+        try {
+          var before = document.createRange();
+          before.setStart(blk, 0);
+          before.setEnd(node, off);
+          atBlockStart = before.collapsed;
+          var after = document.createRange();
+          after.setStart(node, off);
+          after.setEnd(blk, blk.childNodes.length);
+          if (noZw(after.toString()).trim() !== '' || after.cloneContents().querySelector('hr,img')) afterAny = true;
+        } catch (e3) {}
+        for (var sib = blk.nextSibling; sib; sib = sib.nextSibling) {
+          if (blockHasStuff(sib)) { afterAny = true; break; }
+        }
+      }
+      if (atBlockStart && afterAny) bb += '\n';
+    }
+    return bb.length;
+  };
+
+  // 把实时编辑区光标同步到隐藏 textarea 的 selectionStart/End，供原生控件（图片对话框等）按光标插入
+  Enhancer.prototype.syncNativeCaret = function () {
+    var ta = this.ta, r = this.liveRange();
+    if (!r || this.mode !== 'live') return;
+    var s = this.sourceOffsetOf(r.startContainer, r.startOffset);
+    if (s < 0) return;
+    var e = r.collapsed ? s : this.sourceOffsetOf(r.endContainer, r.endOffset);
+    if (e < 0) e = s;
+    var max = ta.value.length;
+    this.liveCaretSource = s;
+    try {
+      ta.selectionStart = Math.min(s, max);
+      ta.selectionEnd = Math.min(e, max);
+    } catch (err) {}
+  };
+
+  // 源码偏移 → 实时编辑区光标
+  Enhancer.prototype.setCaretBySourceOffset = function (target) {
+    var live = this.live, acc = 0;
+    if (!live) return false;
+    var kids = live.childNodes;
+    for (var i = 0; i < kids.length; i++) {
+      var n = kids[i], bb = '';
+      if (n.nodeType === 3) bb = n.nodeValue + '\n';
+      else if (n.nodeType === 1) {
+        if (hasCls(n, 'bb_quoteauthor') || (hasCls(n, 'sre-gap') && isEmptyBox(n))) continue;
+        if (n.tagName === 'BR') {
+          if (n.previousSibling && n.nextSibling) bb = '\n'; else continue;
+        } else bb = serBlock(n);
+      } else continue;
+      if (target <= acc) return this.setCaret(n, false);
+      if (target < acc + bb.length) {
+        var inner = target - acc;
+        if (n.nodeType === 3) return this.restoreCaret(n, inner);
+        if (n.tagName === 'BR') return this.setCaret(n, false);
+        return this.caretInsideBlock(n, inner);
+      }
+      acc += bb.length;
+    }
+    this.setCaret(live.lastElementChild || live, true);
+    return false;
+  };
+
+  function openMarkLen(el) {
+    var tag = el.tagName;
+    if (tag === 'B' || tag === 'STRONG' || tag === 'I' || tag === 'EM' || tag === 'U' || hasCls(el, 'bb_underline')) return 3;
+    if (hasCls(el, 'bb_strike')) return 8;
+    if (hasCls(el, 'bb_spoiler')) return 9;
+    if (hasCls(el, 'bb_noparse')) return 9;
+    if (tag === 'A') {
+      var u = safeUrl(el.getAttribute('href') || '');
+      return u ? ('[url=' + u + ']').length : 0;
+    }
+    return 0;
+  }
+
+  Enhancer.prototype.caretInsideBlock = function (el, off) {
+    var self = this;
+    function walk(parent, target) {
+      var acc = 0;
+      for (var i = 0; i < parent.childNodes.length; i++) {
+        var n = parent.childNodes[i];
+        if (n.nodeType === 3) {
+          var len = noZw(n.nodeValue).length;
+          if (target <= acc + len) {
+            var want = target - acc, domOff = 0, seen = 0, v = n.nodeValue;
+            while (domOff < v.length && seen < want) {
+              if (v.charCodeAt(domOff) !== 0x200b) seen++;
+              domOff++;
+            }
+            var r = document.createRange();
+            r.setStart(n, domOff);
+            r.collapse(true);
+            applySel(r);
+            return true;
+          }
+          acc += len;
+        } else if (n.nodeType === 1) {
+          if (n.tagName === 'BR') {
+            var bl = serInline(n).length;
+            if (target <= acc + bl) { self.setCaret(n, false); return true; }
+            acc += bl;
+            continue;
+          }
+          var full = serInline(n).length;
+          if (target <= acc) { self.setCaret(n, false); return true; }
+          if (target < acc + full) {
+            walk(n, Math.max(0, target - acc - openMarkLen(n)));
+            return true;
+          }
+          acc += full;
+        }
+      }
+      self.setCaret(parent, true);
+      return true;
+    }
+    walk(el, off);
+    return true;
   };
 
   Enhancer.prototype.caretOffset = function () {
@@ -1995,6 +2301,18 @@
     return true;
   };
 
+  // React 受控输入框（如「分享到动态」弹窗）需要通过 input 事件回写组件 state
+  function isReactField(el) {
+    if (!el) return false;
+    try {
+      var keys = Object.keys(el);
+      for (var i = 0; i < keys.length; i++) {
+        if (/^__react(Fiber\$|Props\$|InternalInstance\$)/.test(keys[i])) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
   Enhancer.prototype.syncFromLive = function () {
     this.sanitizeLive();
     this.ensureSpoilerEscapes();
@@ -2006,8 +2324,15 @@
     this.syncing = true;
     this.ta.value = v;
     this.syncing = false;
+    if (isReactField(this.ta)) {
+      this.reactSyncing = true;
+      try { this.ta.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+      this.reactSyncing = false;
+    }
     if (this.ta.__sreSave) this.ta.__sreSave();
     this.notifyChanged(v);
+    this.autoGrow();
+    this.syncNativeCaret();
   };
 
   var SPAN_STYLE_CLS = ['bb_spoiler', 'bb_noparse', 'bb_underline', 'bb_strike'];
@@ -2105,6 +2430,7 @@
       this.reloadLive();
       this.ta.style.display = 'none';
       this.live.style.display = '';
+      this.autoGrow();
       this.live.focus();
       this.growExpanded();
     }
@@ -2141,6 +2467,7 @@
       this.fitEditor();
     }
     this.growExpanded();
+    this.autoGrow();
     var b = this.expandBtn;
     if (b) {
       var s = b.querySelector('span');
@@ -2163,6 +2490,68 @@
     ta.style.height = Math.max(h + 4, 60) + 'px';
   };
 
+  // 状态发布页：编辑栏左边缘对齐输入框外框，高度与「添加游戏标签」按钮一致
+  // 工具栏所在行的对齐与尺寸监听（挂载与行迟到后的迁移共用）
+  Enhancer.prototype.watchRow = function () {
+    var self = this, rowCtn = this.statusCtn;
+    if (!rowCtn) return;
+    this.alignStatusBar();
+    requestAnimationFrame(function () { self.alignStatusBar(); });
+    if (this.statusRO) { this.statusRO.disconnect(); this.statusRO = null; }
+    if (!window.ResizeObserver) return;
+    var ro = new ResizeObserver(function () {
+      if (!rowCtn.isConnected) { ro.disconnect(); return; }
+      if (self._alignRaf) return;
+      self._alignRaf = requestAnimationFrame(function () {
+        self._alignRaf = 0;
+        self.alignStatusBar();
+      });
+    });
+    ro.observe(rowCtn);
+    if (this.hostEl) ro.observe(this.hostEl);
+    this.statusRO = ro;
+  };
+
+  Enhancer.prototype.alignStatusBar = function () {
+    var wrap = this.statusWrap, ctn = this.statusCtn, bar = this.statusBar;
+    if (!wrap || !ctn || !ctn.isConnected) return;
+    if (ctn.style.paddingLeft) ctn.style.paddingLeft = '';
+    // 输入框可见外框是 .sre-col 的父容器（.commentthread_entry_quotebox），左边缘取它的 border-box
+    var col = this.live && this.live.parentElement;
+    var box = col && col.parentElement;
+    var target = (box && box !== document.body ? box.getBoundingClientRect().left : this.live.getBoundingClientRect().left);
+    var anchorEl = (bar && bar.querySelector('.sre-modes, .sre-tabs')) || (bar && bar.firstElementChild) || wrap;
+    // 闭环校正到第一个按钮（撰写/预览）与输入框外框左边缘精确对齐
+    for (var k = 0; k < 4; k++) {
+      var diff = Math.round(target - anchorEl.getBoundingClientRect().left);
+      if (!diff) break;
+      wrap.style.marginLeft = ((parseFloat(wrap.style.marginLeft) || 0) + diff) + 'px';
+    }
+    var ref = ctn.querySelector('.blotter_appselect') ||
+      ctn.querySelector('#blotter_statuspost_submit') ||
+      ctn.querySelector('.emoticon_button') ||
+      ctn.querySelector('button');
+    var h = ref ? ref.offsetHeight : 0;
+    if (!h || !bar) return;
+    // 概要框：表情按钮自带 margin-top（如 5px），工具栏补齐同样的上边距，两者顶边与高度完全齐平
+    if (this.profileSummary && ref) {
+      wrap.style.marginTop = (parseFloat(getComputedStyle(ref).marginTop) || 0) + 'px';
+    }
+    // 先按未处理状态测量当前环境原生横向滚动条的实际高度（overlay 滚动条为 0）
+    wrap.style.overflow = '';
+    wrap.style.height = h + 'px';
+    bar.style.top = '';
+    bar.style.height = h + 'px';
+    void bar.offsetHeight;
+    var sb = Math.max(0, bar.offsetHeight - bar.clientHeight);
+    if (sb > 0) {
+      // 经典滚动条会占高度：把 bar 向下加高 sb，按钮行内容区仍为 h（按钮占满 24px），滚动条显示在按钮行下方；
+      // wrap 布局高度保持 h，不影响底行原生控件位置
+      wrap.style.overflow = 'visible';
+      bar.style.height = (h + sb) + 'px';
+    }
+  };
+
   // 编辑框不可滚动时（商店页 textarea 是 overflow:hidden）按内容撑开，否则文字被裁掉
   Enhancer.prototype.fitEditor = function () {
     var ta = this.ta;
@@ -2183,6 +2572,7 @@
   };
 
   Enhancer.prototype.liveRange = function () {
+    if (!this.live) return null;
     var sel = window.getSelection();
     if (!sel.rangeCount) return null;
     var r = sel.getRangeAt(0);
@@ -3827,7 +4217,18 @@
     }
   };
 
-  var SELECTORS = ['#game_recommendation', '#ReviewEditTextArea', '.editGuideSubSectionDescField'];
+  var SELECTORS = [
+    '#game_recommendation',
+    '#ReviewEditTextArea',
+    '.editGuideSubSectionDescField',
+    '#blotter_statuspost_textarea',        // 个人动态主页的状态发布输入框
+    'textarea[name="status_text"]',        // 状态发布表单兼容
+    '#modalContent textarea[cols="90"]'    // 「分享到 Steam / 发布状态」弹窗（React 受控输入框）
+  ];
+  // 个人资料编辑页的「概要」框（React 受控输入框），只在对应的编辑页匹配
+  if (location.hostname === 'steamcommunity.com' && /\/edit\/info\/?$/i.test(location.pathname)) {
+    SELECTORS.push('textarea[name="summary"]');
+  }
   var SELECTOR_STR = SELECTORS.join(',');
   var REVIEW_HOST_SEL = '.review_posted_ctn, .review_controls_right';
   var HIT_SEL = SELECTOR_STR + ',' + REVIEW_HOST_SEL;
@@ -3890,16 +4291,21 @@
       else ta.__srePendingDraft = draft;
     }
     ta.__sre = new Enhancer(ta);
-    var valDesc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
-    if (valDesc && valDesc.set) {
+    // React（如「分享到动态」弹窗）与资料编辑页概要框的 value 写入绕过 React 自身 setter（走原型原生 setter），
+    // 让 value 变化不更新 valueTracker，随后的 input 事件才能触发 onChange
+    var protoDesc = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value');
+    var valDesc = (ta.__sre && ta.__sre.profileSummary) ? protoDesc :
+      (Object.getOwnPropertyDescriptor(ta, 'value') || protoDesc);
+    if (valDesc && valDesc.get && valDesc.set) {
       var inst = ta.__sre;
       try {
         Object.defineProperty(ta, 'value', {
           configurable: true,
           get: function () { return valDesc.get.call(this); },
           set: function (v) {
+            var prev = valDesc.get.call(this);
             valDesc.set.call(this, v);
-            if (!inst.syncing) inst.externalWrite(v);
+            if (!inst.syncing && String(v) !== prev) inst.externalWrite(v, prev);
           }
         });
       } catch (e) {}
@@ -3920,19 +4326,76 @@
     }
   }
 
-  function scan() {
-    var list = document.querySelectorAll(SELECTOR_STR);
-    for (var i = 0; i < list.length; i++) {
-      attach(list[i]);
-      flushPending(list[i]);
+  // 单个输入框挂载失败不影响其余输入框；失败时回滚 DOM，允许后续扫描重试
+  function mount(ta) {
+    try {
+      attach(ta);
+      flushPending(ta);
+    } catch (e) {
+      var inst = ta.__sre;
+      if (inst) {
+        if (inst.statusRO) inst.statusRO.disconnect();
+        var ix = instances.indexOf(inst);
+        if (ix >= 0) instances.splice(ix, 1);
+        if (inst.statusWrap && inst.statusWrap.parentNode) inst.statusWrap.parentNode.removeChild(inst.statusWrap);
+        var col = inst.live && inst.live.parentElement;
+        if (col && col.parentNode && hasCls(col, 'sre-col')) {
+          if (col.contains(ta)) col.parentNode.insertBefore(ta, col);
+          col.parentNode.removeChild(col);
+        }
+        ta.style.display = '';
+        delete ta.__sre;
+      }
+      if (window.console) console.warn('[SRE] 挂载失败', e);
     }
   }
 
+  function scan() {
+    var list = document.querySelectorAll(SELECTOR_STR);
+    for (var i = 0; i < list.length; i++) mount(list[i]);
+    relocateBars();
+    pruneInstances();
+  }
+
+  // 概要框表情行可能由 React 晚于 textarea 渲染：出现后把工具栏迁入对应行
+  function relocateBars() {
+    for (var i = 0; i < instances.length; i++) {
+      var inst = instances[i];
+      if (!inst.profileSummary) continue;
+      if (inst.statusCtn && inst.statusCtn.isConnected) continue;
+      var row = findSummaryRow(inst.ta);
+      if (!row || row === inst.statusCtn) continue;
+      var wrap = inst.statusWrap || (inst.bar && inst.bar.parentElement);
+      if (!wrap) continue;
+      wrap.classList.add('sre-status-wrap');
+      row.classList.add('sre-summary-ctn');
+      inst.statusWrap = wrap;
+      inst.statusCtn = row;
+      inst.statusBar = inst.bar;
+      row.appendChild(wrap);
+      inst.watchRow();
+    }
+  }
+
+  // 页面切换或 React 重建会移除旧输入框：释放对应观察器，避免实例堆积
+  function pruneInstances() {
+    for (var i = instances.length - 1; i >= 0; i--) {
+      var inst = instances[i];
+      if (inst.ta.isConnected) continue;
+      if (inst.statusRO) inst.statusRO.disconnect();
+      instances.splice(i, 1);
+    }
+  }
+
+  // 脚本自身生成的节点不触发重新扫描
   function ownNode(n) {
-    return !!(n.closest && n.closest('.sre-col'));
+    var cls = n.className;
+    if (typeof cls === 'string' && /(^|\s)sre-/.test(cls)) return true;
+    return !!(n.closest && n.closest('.sre-col, .sre-wrap, [data-sre-review-btn]'));
   }
 
   function init() {
+    if (document.documentElement) document.documentElement.setAttribute('data-sre-booted', '1');
     scan();
     injectReviewButtons();
     setTimeout(gcDrafts, 1500);
@@ -3946,9 +4409,32 @@
     if (typeof window !== 'undefined') window.__sre = { bbToMarkdown: bbToMarkdown, bbToPlainText: bbToPlainText };
 
     window.addEventListener('pagehide', flushDrafts);
+    var resizeRaf = 0;
+    window.addEventListener('resize', function () {
+      if (resizeRaf) return;
+      resizeRaf = requestAnimationFrame(function () {
+        resizeRaf = 0;
+        for (var i = 0; i < instances.length; i++) {
+          var inst = instances[i];
+          if (inst.statusWrap) inst.alignStatusBar();
+          inst.autoGrow();
+        }
+      });
+    });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') flushDrafts();
     });
+
+    // React 页面（如资料编辑页概要框）的输入框可能晚于 DOMContentLoaded 渲染：
+    // 用一组递增延迟的重试兜底，之后的动态插入交给 MutationObserver
+    var delays = [80, 200, 400, 800, 1500, 2500, 4000];
+    (function retry(i) {
+      if (i >= delays.length) return;
+      setTimeout(function () {
+        scan();
+        if (!instances.length) retry(i + 1);
+      }, delays[i]);
+    })(0);
 
     var dirty = false, flushTimer = 0;
     function flush() {
@@ -3969,9 +4455,17 @@
       }
       if (dirty && !flushTimer) flushTimer = setTimeout(flush, 60);
     });
-    if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+    // 观察根节点而非 body：注入时 body 可能尚未存在
+    mo.observe(document.documentElement, { childList: true, subtree: true });
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  if (document.documentElement) init();
+  else {
+    var pre = new MutationObserver(function () {
+      if (!document.documentElement) return;
+      pre.disconnect();
+      init();
+    });
+    pre.observe(document, { childList: true });
+  }
 })();

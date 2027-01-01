@@ -40,7 +40,7 @@ steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面，
   <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-01.49.33.png" alt="动态编辑器" /></p>
 
   <h2>个人资料编辑器</h2>
-  <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-01.49.33.png" alt="个人资料编辑器" /></p>
+  <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-01.50.42.png" alt="个人资料编辑器" /></p>
 
   <h2>语法格式</h2>
   <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-18.42.08.png" alt="CleanShot-01.50.42.png" /></p>

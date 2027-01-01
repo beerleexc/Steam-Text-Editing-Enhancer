@@ -36,9 +36,14 @@ steam 文本编辑增强工具，适用于 steam 评测和 steam 指南页面，
   <h2>指南编辑器</h2>
   <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-17.44.26.png" alt="指南编辑器" /></p>
 
+  <h2>动态编辑器</h2>
+  <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-01.49.33.png" alt="动态编辑器" /></p>
+
+  <h2>个人资料编辑器</h2>
+  <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-01.49.33.png" alt="个人资料编辑器" /></p>
 
   <h2>语法格式</h2>
-  <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-18.42.08.png" alt="语法格式" /></p>
+  <p><img src="https://raw.githubusercontent.com/beerleexc/Steam-Text-Editing-Enhancer/main/assets/CleanShot-18.42.08.png" alt="CleanShot-01.50.42.png" /></p>
 
   <h2>评测导出</h2>
   支持 BBCode 与 Markdown 双向转换，脚本内置完整的 BBCode 词法/语法解析器。评测复制按钮仅在用户已登录 Steam，且当前页面为其已发表评测的游戏商店页时生效。
